@@ -1,216 +1,110 @@
 # TripMate AI — Intelligent Multi-Agent Travel Planning Platform
 
-TripMate AI converts natural-language travel requests into organized trip plans. It combines flight-status research, accommodation discovery, AI-generated itineraries and budget estimates through a sequential LangGraph workflow.
+TripMate AI is an AI-powered travel planning application that uses LangGraph and the Model Context Protocol (MCP) to generate personalized travel plans, combining flight research, hotel recommendations, weather information, itineraries and estimated budgets.
 
-The application is designed to help travelers explore destinations and plan trips from a single interface. Flight and hotel research is combined with a language model to produce a readable travel plan, rather than requiring the user to manually collect information from multiple sources.
+**Live Demo:** [TripMate AI](https://tripmate-ai-intelligent-multi-agent.onrender.com/)
 
-## Capabilities
-
-- **Flight research:** Resolves departure and destination locations to airport codes and retrieves available flight-status records through AviationStack.
-- **Accommodation discovery:** Uses Tavily web search to find relevant hotel information.
-- **Itinerary generation:** Produces day-by-day activity suggestions, transport ideas and estimated trip expenses.
-- **Travel planning assistant:** Combines retrieved information and itinerary suggestions into a structured response.
-- **Persistent conversation state:** Stores LangGraph checkpoints in PostgreSQL using thread identifiers.
-- **Web access:** Provides a FastAPI application with a browser-based interface.
-- **Observability:** Supports LangSmith tracing for monitoring workflow executions, errors, latency and LLM usage.
-
-## System Architecture
-
-TripMate AI currently uses a sequential workflow with four specialized nodes.
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[User request] --> B[FastAPI]
-    B --> C[Flight Agent]
-    C --> D[Hotel Agent]
-    D --> E[Itinerary Agent]
-    E --> F[Final Response Agent]
-    F --> G[Travel plan]
+    U[User Request] --> A[FastAPI]
+    A --> F[Flight Agent]
+    F --> H[Hotel Agent]
+    H --> W[Weather Agent]
+    W --> I[Itinerary Agent]
+    I --> R[Final Response Agent]
+    R --> O[Travel Plan]
 
-    C -.-> H[AviationStack]
-    D -.-> I[Tavily]
-    E -.-> J[Groq LLM]
-    F -.-> J
-
-    C -.-> K[(PostgreSQL checkpoints)]
-    D -.-> K
-    E -.-> K
-    F -.-> K
+    F -.-> AV[AviationStack MCP]
+    H -.-> T[Tavily MCP]
+    W -.-> OW[Custom Weather MCP]
 ```
 
-| Component | Responsibility |
-| --- | --- |
-| Flight Agent | Extracts the travel route and retrieves flight-status information. |
-| Hotel Agent | Searches the web for accommodation suggestions. |
-| Itinerary Agent | Uses the LLM to draft a practical travel schedule based on the request and retrieved information. |
-| Final Response Agent | Consolidates the draft and research results into a structured travel response. |
+- **Orchestration:** LangGraph coordinates the five agents.
+- **MCP integration:** Tavily uses remote Streamable HTTP, while AviationStack and the custom OpenWeather server use local stdio.
+- **LLM inference:** GPT-OSS 120B through Groq.
+- **Persistence:** PostgreSQL stores conversation checkpoints.
 
-The flight and hotel nodes use external tools directly. The itinerary and final response nodes invoke the language model. PostgreSQL persists workflow state, while LangGraph coordinates the execution.
+## Tech Stack
 
-## Technology Stack
+Python, LangGraph, LangChain, MCP, Groq, FastAPI, PostgreSQL, Tavily, AviationStack, OpenWeather, HTML/CSS/JavaScript, Docker and Render.
 
-| Layer | Technology |
-| --- | --- |
-| Language | Python 3.12 (development environment) |
-| API server | FastAPI, Uvicorn |
-| Frontend | Jinja2, HTML, CSS, JavaScript |
-| Workflow orchestration | LangGraph, LangChain |
-| Language model | GPT-OSS 120B via Groq |
-| State persistence | PostgreSQL, Psycopg, PostgresSaver |
-| Web search | Tavily |
-| Flight research | AviationStack |
-| Observability | LangSmith (optional) |
-
-## Repository Structure
+## Project Structure
 
 ```text
-.
-├── app.py                  # FastAPI entry point
-├── backend.py              # LangGraph workflow and PostgreSQL checkpointer
-├── tools/
-│   ├── flight_tool.py      # Airport resolution and flight-status research
-│   └── tavily_tool.py      # Web search integration
-├── static/                 # Frontend assets
-├── templates/              # HTML templates
-├── test.py                 # Manual travel-planning test
-├── requirements.txt        # Python dependencies
+├── app.py                       # FastAPI application
+├── backend.py                   # Multi-agent workflow
+├── mcp_client.py                # MCP client and tool integrations
+├── custom_weather_mcp_server.py # Weather MCP server
+├── tools/                       # Direct API integrations
+├── static/                      # Frontend assets
+├── templates/                   # HTML templates
+├── requirements.txt
+├── Dockerfile
 └── README.md
 ```
 
-## Local Setup
+## Getting Started
 
-### 1. Clone the repository
+### 1. Installation
 
 ```bash
 git clone https://github.com/dipankar-datasci/TripMate-AI-Intelligent-Multi-Agent-Travel-Planning-Platform.git
 cd TripMate-AI-Intelligent-Multi-Agent-Travel-Planning-Platform
-```
 
-### 2. Create the Python environment
-
-The project is developed with Python 3.12 in a Conda environment.
-
-```bash
 conda create -n travel python=3.12 -y
 conda activate travel
 python -m pip install -r requirements.txt
 ```
 
-### 3. Configure environment variables
+The AviationStack MCP server requires `uvx`. If it is unavailable, install it with `python -m pip install uv`.
 
-Create a `.env` file in the project root. Obtain API keys for Groq, Tavily and AviationStack, and configure an accessible PostgreSQL database.
+### 2. Environment Variables
+
+Create a `.env` file in the project root:
 
 ```dotenv
-DATABASE_URL=postgresql://username:password@hostname:5432/database_name?sslmode=require
+DATABASE_URL=postgresql://user:password@host:5432/travel_db?sslmode=require
 GROQ_API_KEY=your_groq_api_key
 TAVILY_API_KEY=your_tavily_api_key
 AVIATIONSTACK_API_KEY=your_aviationstack_api_key
-DEFAULT_ORIGIN_IATA=CCU
+OPENWEATHER_API_KEY=your_openweather_api_key
 ```
 
-Replace the placeholders with your own credentials. The database connection example is intended for a hosted PostgreSQL server such as Render.
+Use your own PostgreSQL connection URL and API keys. Do not commit the `.env` file.
 
-`CCU` sets Kolkata as the default departure airport for the flight tool when no origin is specified. Explicitly provided origins can override this default.
-
-The current LLM is configured in `backend.py` as `openai/gpt-oss-120b`.
-
-**Never commit the `.env` file or real API keys to GitHub.**
-
-#### Optional: LangSmith tracing
-
-To enable workflow tracing, add the following settings to your environment:
-
-```dotenv
-LANGSMITH_TRACING=true
-LANGSMITH_API_KEY=your_langsmith_api_key
-LANGSMITH_PROJECT=TripMate-AI
-LANGSMITH_ENDPOINT=https://aws.api.smith.langchain.com
-```
-
-The endpoint above is for the AWS-hosted LangSmith workspace used during development. Use the endpoint assigned to your own workspace if it differs.
-
-### 4. Start the application
+### 3. Run the Application
 
 ```bash
 python app.py
 ```
 
-Open the application at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Interactive API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+**Example request:**
 
-## Using TripMate AI
+> Plan a 7-day trip to Japan from Kolkata, including flights, hotels and sightseeing, under ₹5 lakh.
 
-Example travel requests:
+## API Endpoints
 
-> Plan a seven-day Japan trip from Kolkata, including flights, hotels and sightseeing, within a budget of ₹5 lakh.
-
-> Suggest a five-day Dubai itinerary from Kolkata for a budget of ₹1 lakh.
-
-> Plan a four-day Goa vacation with accommodation, local transportation and sightseeing.
-
-A complete travel response can include:
-
-- Trip overview
-- Flight information
-- Accommodation suggestions
-- Day-by-day itinerary
-- Estimated travel budget
-- Practical recommendations
-
-## API Reference
-
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/health` | Application health check |
-| POST | `/api/travel` | Submit a travel-planning request |
+| GET | `/health` | Health check |
+| POST | `/api/travel` | Generate a travel plan |
 
-Example request using Windows PowerShell:
+## Deployment
 
-```powershell
-$body = @{
-    message = "Plan a 5-day Dubai trip from Kolkata under 1 lakh."
-} | ConvertTo-Json
+The project uses Docker for deployment on Render. Configure the environment variables on Render and ensure the container includes `uvx` and the local weather MCP server.
 
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/travel" `
-    -Method Post -ContentType "application/json" -Body $body
-```
+## Limitations
 
-Refer to the interactive API documentation for the request and response schemas implemented by the running application.
+Flight and hotel recommendations and budget estimates are not confirmed booking quotes. Weather forecasts are limited to the period supported by the provider.
 
-## Testing and Monitoring
+## License
 
-Run the manual terminal test:
+See [LICENSE](LICENSE) for license terms.
 
-```bash
-python test.py
-```
+## Author
 
-Enter a travel request when prompted. This test executes the real workflow and can consume external API quotas.
-
-When LangSmith tracing is enabled, inspect individual workflow nodes, LLM requests, execution time and failures from the tracing dashboard.
-
-## Current Scope and Limitations
-
-- AviationStack provides flight-status data; it does not guarantee future flight availability, fare quotes or ticket booking.
-- Hotel suggestions and prices require independent verification for the intended travel dates.
-- Generated itineraries and budgets are planning estimates and may contain inaccuracies.
-- The current workflow executes all four nodes sequentially. Intent-based routing and more robust follow-up handling are planned improvements.
-- External API quotas and service availability can affect response times and successful completion.
-- TripMate AI is a planning assistant, not a booking or payment platform.
-
-## Planned Improvements
-
-- Intent-based agent routing and request validation
-- More context-aware conversation handling
-- Source attribution and itinerary consistency checks
-- Token-budget management and rate-limit-aware retries
-- Automated workflow evaluation and deployment
-
-## Contributing
-
-Create a feature branch, make focused changes, run the relevant tests and submit a pull request for review. Keep credentials and local environment files out of version control.
-
-## Project Credit
-
-This project is an adaptation and extension of [TripMate AI — A Multi-Agent Travel Planner with LangGraph](https://github.com/entbappy/TripMate-AI-A-Multi-Agent-Travel-Planner-with-LangGraph). The original project provided the foundation for the workflow. This implementation uses a Kolkata-first configuration, revised location resolution and search tools, and the development and monitoring setup described above.
+**Dipankar Sahu** — [GitHub](https://github.com/dipankar-datasci)
