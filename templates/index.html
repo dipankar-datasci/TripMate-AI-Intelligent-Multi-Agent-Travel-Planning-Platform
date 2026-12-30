@@ -1,129 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>TripMate AI</title>
-
-    <link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TripMate AI — Travel Planner</title>
+  <meta name="description" content="Plan flights, hotels, sightseeing and your travel budget with TripMate AI.">
+  <link rel="stylesheet" href="/static/style.css">
 </head>
-
-<body>
-
-    <div class="page-bg">
-        <div class="gradient-circle circle-1"></div>
-        <div class="gradient-circle circle-2"></div>
-        <div class="gradient-circle circle-3"></div>
+<body id="top">
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand" aria-label="TripMate AI home">
+        <span class="brand-mark" aria-hidden="true">↗</span>
+        <span>TripMate<span class="brand-ai"> AI</span></span>
+      </a>
+      <a class="header-link" href="#how-it-works">How it works <span aria-hidden="true">↓</span></a>
     </div>
+  </header>
 
-    <main class="app-container">
+  <main class="app-container">
+    <section class="hero-layout" aria-labelledby="planner-heading">
+      <div class="planner-card">
+        <div class="hero-section">
+          <h1 id="planner-heading">Plan a trip.<br><em>Make it yours.</em></h1>
+          <p>Build a personalized travel plan with flights, hotels, sightseeing and an estimated budget. Review the draft before making it final.</p>
+        </div>
 
-        <section class="hero-section">
-            <div class="badge">
-                ✈️ TripMate AI — A Multi-Agent Travel Planner with LangGraph
-            </div>
+        <div class="input-area">
+          <label for="userInput">Your travel request</label>
+          <textarea
+            id="userInput"
+            rows="5"
+            placeholder="Plan a 7-day Switzerland trip from Kolkata, including flights, hotels and sightseeing under ₹20 lakh…"
+          ></textarea>
+          <div class="input-actions">
+            <span class="keyboard-hint">Include your dates, budget and interests.</span>
+            <button type="button" id="sendBtn" onclick="sendMessage()">
+              <span id="btnText">Generate draft <span aria-hidden="true">↗</span></span>
+              <span id="btnLoader" class="loader hidden" role="status" aria-label="Generating draft"></span>
+            </button>
+          </div>
+        </div>
 
-            <h1>
-                Plan Your Perfect Trip with AI
-            </h1>
+        <div class="prompt-group">
+          <h2>Try a trip idea</h2>
+          <div class="quick-prompts">
+            <button type="button" onclick="setPrompt('Plan a complete 7 days Switzerland trip from Kolkata including flights, hotels and sightseeing under 5 lakhs.')">Switzerland</button>
+            <button type="button" onclick="setPrompt('Plan a 5 days Dubai trip from Kolkata with flights, hotels and sightseeing.')">Dubai</button>
+            <button type="button" onclick="setPrompt('Plan a 7 days Thailand trip from Kolkata with budget hotels and sightseeing.')">Thailand</button>
+            <button type="button" onclick="setPrompt('Give me all country flight info.')">Global flights</button>
+          </div>
+        </div>
+      </div>
 
-            <p>
-                Search flights, discover hotels, and generate a complete travel itinerary using a multi-agent LangGraph system.
-            </p>
-        </section>
+      <aside class="hero-visual" aria-label="Alpine travel inspiration">
+        <img src="/static/images/alpine-escape.webp" alt="An illustrative alpine landscape with a turquoise lake, mountain peaks and a village" fetchpriority="high">
+        <div class="photo-shade"></div>
+        <div class="photo-caption">
+          <h2>Switzerland</h2>
+          <p>7 days · From Kolkata</p>
+          <button class="photo-button" type="button" onclick="setPrompt('Plan a complete 7 days Switzerland trip from Kolkata including flights, hotels and sightseeing under 20 lakhs.'); document.getElementById('userInput').focus();">
+            Try this trip <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </aside>
+    </section>
 
-        <section class="planner-card">
+    <section id="errorBox" class="error-box hidden" role="alert"></section>
 
-            <div class="card-header">
-                <div>
-                    <h2>Where do you want to go?</h2>
-                    <p>
-                        Example: Plan a complete 7 days Switzerland trip from Kolkata under 10 lakhs.
-                    </p>
-                </div>
+    <section id="workflowSection" class="workflow-section hidden" aria-labelledby="workflowTitle">
+      <div class="workflow-header">
+        <div>
+          <span class="eyebrow">Supervisor agent</span>
+          <h2 id="workflowTitle">Execution plan</h2>
+        </div>
+        <span id="guardrailBadge" class="guardrail-badge">Guardrail status</span>
+      </div>
+      <p id="supervisorReasoning" class="supervisor-reasoning"></p>
+      <div id="agentChips" class="agent-chips" aria-label="Selected agents"></div>
+    </section>
 
-                <div class="status-pill">
-                    <span class="status-dot"></span>
-                    Online
-                </div>
-            </div>
+    <section id="resultSection" class="result-section hidden" aria-labelledby="resultTitle">
+      <div class="result-header">
+        <div>
+          <h2 id="resultTitle">Your AI Travel Plan</h2>
+          <p id="threadInfo">Thread ID: -</p>
+        </div>
+        <div class="result-actions">
+          <button type="button" class="copy-btn" onclick="copyResult()">Copy</button>
+          <button type="button" class="download-btn" onclick="downloadPDF()">Download PDF <span aria-hidden="true">↓</span></button>
+        </div>
+      </div>
+      <div id="pdfContent" class="pdf-content">
+        <h1 class="pdf-title">TripMate AI — Travel Plan</h1>
+        <div id="resultBox" class="result-box"></div>
+      </div>
+    </section>
 
-            <div class="input-area">
-                <textarea
-                    id="userInput"
-                    placeholder="Plan a complete 7 days Switzerland trip including flights, hotels and sightseeing under 10 lakhs..."
-                ></textarea>
+    <section id="approvalSection" class="approval-section hidden" aria-labelledby="approvalTitle">
+      <span class="approval-icon" aria-hidden="true">✓</span>
+      <div class="approval-content">
+        <span class="eyebrow">Human-in-the-loop</span>
+        <h2 id="approvalTitle">Review your draft</h2>
+        <p id="approvalRequest">Approve the draft or provide feedback before the final plan is generated.</p>
+        <label for="approvalFeedback">Revision feedback (optional)</label>
+        <textarea
+          id="approvalFeedback"
+          class="feedback-input"
+          rows="4"
+          placeholder="For example, reduce hotel costs or add an extra day for sightseeing."
+        ></textarea>
+        <div class="approval-actions">
+          <button type="button" id="approveBtn" class="approve-btn" onclick="submitApproval(true)">Approve &amp; generate final</button>
+          <button type="button" id="reviseBtn" class="revise-btn" onclick="submitApproval(false)">Revise using feedback</button>
+        </div>
+      </div>
+    </section>
 
-                <button id="sendBtn" onclick="sendMessage()">
-                    <span id="btnText">Generate Plan</span>
-                    <span id="btnLoader" class="loader hidden"></span>
-                </button>
-            </div>
+    <section id="how-it-works" class="how-section" aria-labelledby="howTitle">
+      <h2 id="howTitle">How it works</h2>
+      <div class="steps">
+        <div class="step">
+          <span class="step-mark" aria-hidden="true">01</span>
+          <div><h3>Describe your trip</h3><p>Share your destination, duration and budget.</p></div>
+        </div>
+        <div class="step">
+          <span class="step-mark" aria-hidden="true">02</span>
+          <div><h3>Get a tailored draft</h3><p>The supervisor selects relevant travel-planning agents.</p></div>
+        </div>
+        <div class="step">
+          <span class="step-mark" aria-hidden="true">03</span>
+          <div><h3>Review and finalize</h3><p>Approve the plan or request changes with your feedback.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
 
-            <div class="quick-prompts">
-                <button onclick="setPrompt('Plan a complete 7 days Switzerland trip from Kolkata including flights, hotels and sightseeing under 2 lakhs.')">
-                    Switzerland Trip
-                </button>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>TripMate AI</span>
+      <span>Built with LangGraph, MCP, Groq, FastAPI &amp; PostgreSQL.</span>
+      <a href="https://github.com/dipankar-datasci/TripMate-AI-Intelligent-Multi-Agent-Travel-Planning-Platform" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </footer>
 
-                <button onclick="setPrompt('Plan a 5 days Dubai trip from Kolkata with flights, hotels and sightseeing.')">
-                    Dubai Trip
-                </button>
-
-                <button onclick="setPrompt('Plan a 7 days Thailand trip from Kolkata with budget hotels and sightseeing.')">
-                    Thailand Trip
-                </button>
-
-                <button onclick="setPrompt('Give me all country flight info.')">
-                    Global Flights
-                </button>
-            </div>
-
-        </section>
-
-        <section id="resultSection" class="result-section hidden">
-
-            <div class="result-header">
-                <div>
-                    <h2>Your AI Travel Plan</h2>
-                    <p id="threadInfo">Thread ID: -</p>
-                </div>
-
-                <div class="result-actions">
-                    <button class="copy-btn" onclick="copyResult()">
-                        Copy
-                    </button>
-
-                    <button class="download-btn" onclick="downloadPDF()">
-                        Download PDF
-                    </button>
-                </div>
-            </div>
-
-            <div id="pdfContent" class="pdf-content">
-                <h1 class="pdf-title">AI Travel Plan</h1>
-                <div id="resultBox" class="result-box"></div>
-            </div>
-
-        </section>
-
-        <section id="errorBox" class="error-box hidden"></section>
-
-    </main>
-
-    <footer>
-        Built with FastAPI, LangGraph, Groq, PostgreSQL, Tavily and AviationStack
-    </footer>
-
-    <!-- Markdown Renderer -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-    <!-- PDF Download Library -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
-    <!-- Your Custom JS -->
-    <script src="/static/script.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/static/script.js"></script>
 </body>
 </html>
